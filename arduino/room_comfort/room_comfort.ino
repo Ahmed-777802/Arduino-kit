@@ -2,17 +2,19 @@
 
 DHT dht(2, DHT11);
 
+// Sensor and LED pins
+const int lightPin = A0;
+const int ledPin = 13;
+const int lightLimit = 300;
+
 void setup() {
   Serial.begin(9600);
   dht.begin();
-  pinMode(13, OUTPUT);
+  pinMode(ledPin, OUTPUT);
 }
 
-void loop() {
-  int light = analogRead(A0);
-  float temperature = dht.readTemperature();
-  float humidity = dht.readHumidity();
-
+// Send sensor readings to Node-RED
+void sendReadings(int light, float temperature, float humidity) {
   Serial.print("Light: ");
   Serial.println(light);
 
@@ -21,12 +23,24 @@ void loop() {
 
   Serial.print("Humidity: ");
   Serial.println(humidity);
+}
 
-  if (light < 300) {
-    digitalWrite(13, HIGH);
+// Turn on the LED when the room is dark
+void controlLED(int light) {
+  if (light < lightLimit) {
+    digitalWrite(ledPin, HIGH);
   } else {
-    digitalWrite(13, LOW);
+    digitalWrite(ledPin, LOW);
   }
+}
+
+void loop() {
+  int light = analogRead(lightPin);
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+
+  sendReadings(light, temperature, humidity);
+  controlLED(light);
 
   delay(2000);
 }
