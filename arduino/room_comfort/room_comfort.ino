@@ -2,45 +2,71 @@
 
 DHT dht(2, DHT11);
 
-// Sensor and LED pins
-const int lightPin = A0;
-const int ledPin = 13;
-const int lightLimit = 300;
+int lightLimit = 300;
+bool manualMode = false;
 
+// Arduino setup
 void setup() {
   Serial.begin(9600);
+  Serial.setTimeout(100);
   dht.begin();
-  pinMode(ledPin, OUTPUT);
+  pinMode(13, OUTPUT);
 }
 
-// Send sensor readings to Node-RED
-void sendReadings(int light, float temperature, float humidity) {
-  Serial.print("Light: ");
-  Serial.println(light);
+// Receive commands from Node-RED
+void receiveCommands() {
+  if (Serial.available() > 0) {
+    String command = Serial.readStringUntil('\n');
+    command.trim();
 
-  Serial.print("Temperature: ");
-  Serial.println(temperature);
-
-  Serial.print("Humidity: ");
-  Serial.println(humidity);
-}
-
-// Turn on the LED when the room is dark
-void controlLED(int light) {
-  if (light < lightLimit) {
-    digitalWrite(ledPin, HIGH);
-  } else {
-    digitalWrite(ledPin, LOW);
+    if (command == "MODE:ON") {
+      manualMode = true;
+    }
+    else if (command == "MODE:AUTO") {
+      manualMode = false;
+    }
+    else if (command.startsWith("LIMIT:")) {
+      lightLimit = constrain(
+        command.substring(6).toInt(), 0, 1023
+      );
+    }
   }
 }
 
+// Send sensor readings
+void sendReadings() {
+  Serial.print("Light: ");
+  Serial.println(analogRead(A0));
+
+  Serial.print("Temperature: ");
+  Serial.println(dht.readTemperature());
+
+  Serial.print("Humidity: ");
+  Serial.println(dht.readHumidity());
+
+  Serial.print("Joystick: ");
+  Serial.println(analogRead(A1));
+}
+
+// Control the LED
+void controlLED() {
+  int light = analogRead(A0);
+
+  if (manualMode || light < lightLimit) {
+    digitalWrite(13, HIGH);
+  } else {
+    digitalWrite(13, LOW);
+  }
+}
+
+unsigned long lastReading = 0;
+
 void loop() {
-  int light = analogRead(lightPin);
-  float temperature = dht.readTemperature();
-  float humidity = dht.readHumidity();
+  receiveCommands();
+  controlLED();
 
-  sendReadings(light, temperature, humidity);
-  controlLED(light);
-
-  delay(2000);
+  if (millis() - lastReading >= 2000) {
+    sendReadings();
+    lastReading = millis();
+  }
 }
