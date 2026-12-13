@@ -8,6 +8,7 @@ const int ledPin = 13;
 
 int lightLimit = 300;
 bool manualMode = false;
+bool studyEnabled = true;
 
 unsigned long lastReading = 0;
 unsigned long studyTime = 0;
@@ -42,6 +43,25 @@ void receiveCommands() {
         command.substring(6).toInt(), 0, 1023
       );
     }
+    else if (command == "STUDY:RESET") {
+      studyTime = 0;
+      wasPresent = false;
+      lastStudyCheck = millis();
+    }
+  }
+}
+
+// Control the study session
+void controlJoystick() {
+  int joystick = analogRead(A1);
+
+  if (joystick < 300 && studyEnabled) {
+    studyEnabled = false;
+    wasPresent = false;
+  }
+  else if (joystick > 700 && !studyEnabled) {
+    studyEnabled = true;
+    wasPresent = false;
   }
 }
 
@@ -67,7 +87,9 @@ float readDistance() {
 void updateStudyTime(float distance) {
   unsigned long now = millis();
 
-  bool present = distance >= 5 && distance <= 60;
+  bool present = distance >= 5 &&
+                 distance <= 60 &&
+                 studyEnabled;
 
   if (present && wasPresent) {
     studyTime += now - lastStudyCheck;
@@ -100,6 +122,9 @@ void sendReadings() {
 
   Serial.print("StudySeconds: ");
   Serial.println(studyTime / 1000);
+
+  Serial.print("StudyEnabled: ");
+  Serial.println(studyEnabled);
 }
 
 // Control the LED
@@ -116,6 +141,7 @@ void controlLED() {
 void loop() {
   receiveCommands();
   controlLED();
+  controlJoystick();
 
   if (millis() - lastReading >= 2000) {
     sendReadings();
