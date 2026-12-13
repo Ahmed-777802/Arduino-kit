@@ -10,6 +10,10 @@ int lightLimit = 300;
 bool manualMode = false;
 
 unsigned long lastReading = 0;
+unsigned long studyTime = 0;
+unsigned long lastStudyCheck = 0;
+
+bool wasPresent = false;
 
 void setup() {
   Serial.begin(9600);
@@ -41,7 +45,7 @@ void receiveCommands() {
   }
 }
 
-// Measure distance in centimeters
+// Measure distance
 float readDistance() {
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
@@ -59,8 +63,26 @@ float readDistance() {
   return duration * 0.0343 / 2;
 }
 
-// Send all sensor readings
+// Calculate study time
+void updateStudyTime(float distance) {
+  unsigned long now = millis();
+
+  bool present = distance >= 5 && distance <= 60;
+
+  if (present && wasPresent) {
+    studyTime += now - lastStudyCheck;
+  }
+
+  lastStudyCheck = now;
+  wasPresent = present;
+}
+
+// Send sensor readings
 void sendReadings() {
+  float distance = readDistance();
+
+  updateStudyTime(distance);
+
   Serial.print("Light: ");
   Serial.println(analogRead(A0));
 
@@ -74,10 +96,13 @@ void sendReadings() {
   Serial.println(analogRead(A1));
 
   Serial.print("Distance: ");
-  Serial.println(readDistance());
+  Serial.println(distance);
+
+  Serial.print("StudySeconds: ");
+  Serial.println(studyTime / 1000);
 }
 
-// Automatic and manual LED control
+// Control the LED
 void controlLED() {
   int light = analogRead(A0);
 
